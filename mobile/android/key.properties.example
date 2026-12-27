@@ -1,0 +1,6 @@
+# Copy to mobile/android/key.properties for local signed release builds.
+# NEVER commit mobile/android/key.properties or *.jks files to version control.
+storePassword=REPLACE_WITH_KEYSTORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=voicemart-release
+storeFile=upload-keystore.jks

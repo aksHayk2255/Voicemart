@@ -1,0 +1,45 @@
+# Local Development Stack (PostgreSQL 17 + FastAPI Backend + Persistent FAISS Volume)
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-voicemart_ai}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_dev_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - voicemart_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-voicemart_ai}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: development
+      DEBUG: "false"
+      LOG_LEVEL: INFO
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres_dev_only}@postgres:5432/${POSTGRES_DB:-voicemart_ai}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-local-dev-secret-change-me-32chars-minimum}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost,http://10.0.2.2}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      FAISS_INDEX_DIR: /app/data/faiss_index
+    volumes:
+      - voicemart_faiss_data:/app/data/faiss_index
+    ports:
+      - "8000:8000"
+
+volumes:
+  voicemart_pg_data:
+  voicemart_faiss_data:

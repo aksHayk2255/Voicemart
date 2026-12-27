@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Subtle circular ambient halo centered within adaptive safe zone -->
+    <path
+        android:fillColor="#18FFFFFF"
+        android:pathData="M54,54m-31,0a31,31 0,1 1,62 0a31,31 0,1 1,-62 0" />
+
+    <!-- Sleek thinner shopping tote handle -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M45,42V37.5C45,32.53 49.03,28.5 54,28.5C58.97,28.5 63,32.53 63,37.5V42"
+        android:strokeWidth="3.3"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Tapered shopping bag body (narrower top opening, wider base) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37.5,41H70.5C72.6,41 74.35,42.55 74.65,44.63L78.15,72.13C78.56,75.04 76.3,77.6 73.36,77.6H34.64C31.7,77.6 29.44,75.04 29.85,72.13L33.35,44.63C33.65,42.55 35.4,41 37.5,41Z" />
+
+    <!-- Bag handle anchor dots -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M45,45.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M63,45.5m-2,0a2,2 0,1 1,4 0a2,2 0,1 1,-4 0" />
+
+    <!-- Five-bar symmetrical voice equalizer inside the shopping bag -->
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M39.5,58C40.6,58 41.5,58.9 41.5,60V64C41.5,65.1 40.6,66 39.5,66C38.4,66 37.5,65.1 37.5,64V60C37.5,58.9 38.4,58 39.5,58Z" />
+    <path
+        android:fillColor="#006A6A"
+        android:pathData="M46.75,53.5C47.85,53.5 48.75,54.4 48.75,55.5V68.5C48.75,69.6 47.85,70.5 46.75,70.5C45.65,70.5 44.75,69.6 44.75,68.5V55.5C44.75,54.4 45.65,53.5 46.75,53.5Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M54,49.5C55.24,49.5 56.25,50.51 56.25,51.75V72.25C56.25,73.49 55.24,74.5 54,74.5C52.76,74.5 51.75,73.49 51.75,72.25V51.75C51.75,50.51 52.76,49.5 54,49.5Z" />
+    <path
+        android:fillColor="#006A6A"
+        android:pathData="M61.25,53.5C62.35,53.5 63.25,54.4 63.25,55.5V68.5C63.25,69.6 62.35,70.5 61.25,70.5C60.15,70.5 59.25,69.6 59.25,68.5V55.5C59.25,54.4 60.15,53.5 61.25,53.5Z" />
+    <path
+        android:fillColor="#0B57D0"
+        android:pathData="M68.5,58C69.6,58 70.5,58.9 70.5,60V64C70.5,65.1 69.6,66 68.5,66C67.4,66 66.5,65.1 66.5,64V60C66.5,58.9 67.4,58 68.5,58Z" />
+
+    <!-- Luminous AI four-point star sparkle -->
+    <path
+        android:fillColor="#4FD8EB"
+        android:pathData="M73.5,29.5L74.9,32.75L78.15,34.15L74.9,35.55L73.5,38.8L72.1,35.55L68.85,34.15L72.1,32.75Z" />
+</vector>

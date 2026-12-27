@@ -1,0 +1,44 @@
+# Render Cloud Blueprint (Starter plan with persistent disk for FAISS indexes + Managed PostgreSQL)
+services:
+  - type: web
+    name: voicemart-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: ./start.sh
+    healthCheckPath: /api/v1/health/ready
+    disk:
+      name: voicemart-faiss-disk
+      mountPath: /app/data/faiss_index
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: EXPOSE_DOCS_IN_PRODUCTION
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL_MODE
+        value: require
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "60"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: FAISS_INDEX_DIR
+        value: /app/data/faiss_index
+      - key: RATE_LIMIT_ENABLED
+        value: "true"

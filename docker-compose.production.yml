@@ -1,0 +1,31 @@
+# Production Backend Deployment Compose (Uses External Managed PostgreSQL + Persistent FAISS Volume)
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: production
+      DEBUG: "false"
+      EXPOSE_DOCS_IN_PRODUCTION: ${EXPOSE_DOCS_IN_PRODUCTION:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: ${DATABASE_URL:?Set managed PostgreSQL DATABASE_URL before starting}
+      DB_SSL_MODE: ${DB_SSL_MODE:-require}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-20}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-10}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY (>=32 chars) before starting}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      CORS_ORIGINS: ${CORS_ORIGINS:?Set explicit HTTPS CORS_ORIGINS before starting}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      FAISS_INDEX_DIR: /app/data/faiss_index
+      RATE_LIMIT_ENABLED: "true"
+    volumes:
+      - voicemart_faiss_prod_data:/app/data/faiss_index
+    ports:
+      - "8000:8000"
+
+volumes:
+  voicemart_faiss_prod_data:
