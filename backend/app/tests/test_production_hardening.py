@@ -228,3 +228,47 @@ def test_faiss_corruption_detection_and_rebuild_and_privacy_deletion(tmp_path) -
     elapsed_ms = (time.perf_counter() - started) * 1000.0
     assert all(code == 200 for code in statuses)
     assert elapsed_ms < 5000.0
+
+
+def test_zero_cost_bootstrap_and_ephemeral_faiss_rebuild(tmp_path) -> None:
+    from sqlalchemy import pool
+    from app.database.bootstrap import seed_empty_database_if_needed
+
+    engine = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=pool.StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine)
+
+    neon_settings = Settings(
+        environment="production",
+        jwt_secret_key="Z" * 40,
+        database_url="postgresql://neonuser:pass@ep-demo-1234.us-east-2.aws.neon.tech/voicemart_ai?sslmode=require",
+        db_pool_size=3,
+        db_max_overflow=2,
+        cors_origins=["https://akshayk2255.github.io"],
+        auto_seed_empty_db=True,
+        rebuild_faiss_on_start=True,
+        faiss_index_dir=str(tmp_path / "ephemeral_faiss"),
+    )
+    assert neon_settings.database_url.startswith("postgresql+psycopg://")
+    assert neon_settings.db_pool_size == 3
+
+    with Session() as db:
+        first_run = seed_empty_database_if_needed(db)
+        assert first_run["seeded"] is True
+        assert first_run["products_inserted"] == 45
+        assert first_run["knowledge_inserted"] >= 1
+
+        # Second run does not overwrite or duplicate existing data
+        second_run = seed_empty_database_if_needed(db)
+        assert second_run["seeded"] is False
+        assert second_run["existing_products"] == 45
+
+        # Ephemeral FAISS rebuilds cleanly from database when directory starts empty
+        mgr = RagIndexManager(settings=neon_settings)
+        res = mgr.ensure_index_ready(db)
+        assert res["faiss_available"] is True
+        assert res["indexed_chunks"] >= 50

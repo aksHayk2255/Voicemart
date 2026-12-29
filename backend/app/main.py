@@ -18,7 +18,9 @@ from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.metrics import get_operational_metrics
 from app.core.rate_limit import SlidingWindowRateLimiter, classify_rate_limit_bucket
-from app.database.session import engine
+from app.database.bootstrap import seed_empty_database_if_needed
+from app.database.session import SessionLocal, engine
+from app.services.recommendation_service import get_shared_rag_service
 
 logger = logging.getLogger(__name__)
 _rate_limiter = SlidingWindowRateLimiter(window_seconds=60)
@@ -39,6 +41,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.app_version,
         settings.environment,
     )
+    if settings.auto_seed_empty_db or settings.rebuild_faiss_on_start:
+        try:
+            with SessionLocal() as db:
+                if settings.auto_seed_empty_db:
+                    seed_empty_database_if_needed(db)
+                if settings.rebuild_faiss_on_start:
+                    rag_summary = (
+                        get_shared_rag_service()
+                        .retrieval_service.index_manager.ensure_index_ready(db)
+                    )
+                    logger.info("startup_faiss_ready summary=%s", rag_summary)
+        except Exception as exc:
+            logger.warning("startup_bootstrap_skipped error=%s", exc)
     try:
         yield
     finally:

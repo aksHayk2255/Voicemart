@@ -23,7 +23,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:$PATH" \
     ENVIRONMENT="production" \
     DEBUG="false" \
-    FAISS_INDEX_DIR="/app/data/faiss_index"
+    FAISS_INDEX_DIR="/tmp/voicemart_faiss"
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq5 libgomp1 \

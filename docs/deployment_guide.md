@@ -1,77 +1,62 @@
-# VoiceMart AI — Cloud & Docker Deployment Guide
+# VoiceMart AI — Zero-Cost Cloud Deployment Guide (Render Free + Neon Free + GitHub)
 
-## 1. Selected Cloud Backend Platform: Render
+## 1. Zero-Cost Production Architecture ($0 / month)
 
-**Blueprint Architecture (`render.yaml`):**
-- **Web Service (`voicemart-ai-backend`):** Docker runtime (`backend/Dockerfile`), `plan: starter` (required for Render Persistent Disks), `healthCheckPath: /api/v1/health/ready`, single Uvicorn worker with proxy header trust (`--proxy-headers --forwarded-allow-ips="*"`).
-- **Database (`voicemart-db`):** Render Managed PostgreSQL 17 (`postgresMajorVersion: "17"`, `databaseName: voicemart_ai`, SSL `require`), linked cleanly via `fromDatabase`. Backend `Settings` automatically normalizes `postgres://` and `postgresql://` connection strings to `postgresql+psycopg://` for SQLAlchemy 2.0 + `psycopg` v3 and Alembic.
-- **Persistent Disk:** Mounted at `/app/data` (`sizeGB: 1`) with `FAISS_INDEX_DIR=/app/data/faiss_index` so FAISS vectors (`index.faiss` + `metadata.json`) survive restarts and redeployments without rebuilding on every boot.
-
----
-
-## 2. Docker Local Production Verification
-
-```powershell
-cd C:\Users\aksha\Desktop\voicemartapp\VoiceMart-AI
-
-# Local dev stack (PostgreSQL 17 + FastAPI + Persistent FAISS volume)
-docker compose up -d --build
-
-# Check health & readiness
-curl http://127.0.0.1:8000/api/v1/health/ready
-```
-
-For production hosts with an external Managed PostgreSQL instance:
-```bash
-export DATABASE_URL="postgresql+psycopg://USER:PASS@DB_HOST:5432/voicemart_ai?sslmode=require"
-export JWT_SECRET_KEY="<>=32-char-random-secret>"
-export CORS_ORIGINS="https://admin.voicemart.example.com"
-export GEMINI_API_KEY="<server-gemini-key>"
-docker compose -f docker-compose.production.yml up -d --build
-```
+- **FastAPI Backend (`render.yaml`):** **Render Free Web Service** (`plan: free`, Docker runtime via [backend/Dockerfile](../backend/Dockerfile), `healthCheckPath: /api/v1/health/ready`).
+- **PostgreSQL 17:** **Neon Free PostgreSQL** (`sslmode=require`), connected via `DATABASE_URL` (`postgres://` and `postgresql://` are normalized automatically to `postgresql+psycopg://` for SQLAlchemy 2.0 + `psycopg` v3 and Alembic).
+- **Ephemeral FAISS Vector Index:** Rebuilt automatically from PostgreSQL into `/tmp/voicemart_faiss` (`FAISS_INDEX_DIR=/tmp/voicemart_faiss`, `REBUILD_FAISS_ON_START=true`) whenever the Render Free container restarts or wakes from sleep.
+- **Product Images:** All 45 catalog `.jpg` files under `backend/static/products/` are baked into the Docker image (`COPY static ./static`), avoiding reliance on local disk persistence. Future admin catalog imports store records in Neon PostgreSQL and accept external HTTPS `image_url` links.
+- **Public APK Hosting & Website:** **GitHub Releases** (signed `.apk` + `.sha256`) and **GitHub Pages** ([docs/distribution/index.html](distribution/index.html)).
 
 ---
 
-## 3. Render Blueprint Deployment Procedure
+## 2. Render Free Compatibility & Memory Profile
 
-1. Push the verified repository (ensuring `.env`, `key.properties`, `*.jks`, and `backend/data/` remain gitignored).
-2. In Render Dashboard, select **New -> Blueprint** and connect the repository containing [render.yaml](../render.yaml):
-   - Provisions Managed PostgreSQL 17 (`voicemart-db`) and Web Service (`voicemart-ai-backend`).
-   - Attaches a 1 GB persistent disk at `/app/data`.
-3. In Render Dashboard -> **voicemart-ai-backend -> Environment**, configure manual secrets (`sync: false`):
-   - `GEMINI_API_KEY`: Google AI Studio API key (kept strictly server-side).
-   - `CORS_ORIGINS`: Explicit HTTPS origin(s) allowed for web/admin clients (comma-separated, no `*` wildcard).
-4. Wait for the first deploy: `start.sh` ensures `/app/data/faiss_index` exists, executes `alembic upgrade head` (halting startup if any migration fails), and starts Uvicorn on `$PORT`.
-5. Open Render **Shell** once on initial deployment to run the idempotent seeders and build initial FAISS vectors:
-   ```bash
-   python -m app.database.seed
-   python -m app.database.seed_knowledge
-   python -c "from app.database.session import SessionLocal; from app.rag import RagIndexManager; db=SessionLocal(); print(RagIndexManager().rebuild_index(db)); db.close()"
-   ```
-   - `app.database.seed` safely inserts the 5 official categories (`Furniture`, `Electronics`, `Lighting`, `Home Appliances`, `Accessories`) and 45 catalog products without duplicating existing rows.
-   - `app.database.seed_knowledge` safely inserts curated accessibility guides and hardware notes.
-   - `RagIndexManager().rebuild_index(db)` writes `index.faiss` and `metadata.json` onto persistent `/app/data/faiss_index`. Future catalog changes incrementally update only modified/added chunks.
-6. Verify live HTTPS readiness & API responses:
+- Render Free provides **512 MB RAM**, ephemeral storage, and automatic spin-down after 15 minutes of inactivity.
+- [requirements.txt](../backend/requirements.txt) intentionally excludes PyTorch/SentenceTransformers and uses lightweight `local-semantic-v1` + `faiss-cpu` (`IndexFlatIP`), keeping memory usage well below 512 MB in a single Uvicorn worker (`--workers 1` in [start.sh](../backend/start.sh)).
+- `DB_POOL_SIZE=3` and `DB_MAX_OVERFLOW=2` prevent connection exhaustion on Neon Free serverless limits.
+- Every Render boot runs `alembic upgrade head`, seeds empty catalog tables once if needed (`AUTO_SEED_EMPTY_DB=true` — safely skipped whenever products already exist), and rebuilds ephemeral FAISS vectors (`~62` chunks in `< 1s`).
+
+---
+
+## 3. Exact Manual Zero-Cost Deployment Steps
+
+### Step A — Create Neon Free PostgreSQL 17 Database
+1. Sign in to [Neon](https://neon.tech) and create a free project (`PostgreSQL 17`).
+2. Create or use the default database (e.g., `voicemart_ai`).
+3. Copy the **Direct** PostgreSQL connection string (`postgresql://USER:PASSWORD@ep-....aws.neon.tech/voicemart_ai?sslmode=require`).
+
+### Step B — Deploy FastAPI Backend on Render Free
+1. Sign in to [Render](https://render.com) -> **New -> Blueprint** (or **Web Service**) pointing to your GitHub repository (`aksHayk2255/Voicemart`, branch `main`), using [render.yaml](../render.yaml).
+2. In Render Dashboard -> `voicemart-ai-backend` -> **Environment**, configure the three secret/manual variables (`sync: false`):
+   - `DATABASE_URL`: Paste your Neon Free PostgreSQL connection string.
+   - `GEMINI_API_KEY`: Paste your Google AI Studio API key (kept strictly server-side).
+   - `CORS_ORIGINS`: Set your GitHub Pages origin (e.g., `https://aksHayk2255.github.io`, no trailing slash, no `*`).
+3. Trigger/wait for deploy completion. On first boot, Render automatically:
+   - Executes `alembic upgrade head` against Neon.
+   - Executes `seed_empty_database_if_needed(db)` (inserts 5 categories, 45 products, and curated knowledge docs once; skips safely on subsequent restarts).
+   - Reconstructs the FAISS vector index at `/tmp/voicemart_faiss` (`REBUILD_FAISS_ON_START=true`).
+4. Verify live backend & database connectivity:
    ```bash
    curl https://<your-render-service>.onrender.com/api/v1/health/ready
    curl https://<your-render-service>.onrender.com/api/v1/products?page_size=5
    ```
+   Confirm `database_connected: true`, `gemini_configured: true`, and `faiss_index.vector_count >= 50`.
 
----
+*(Optional manual seeding from your PC if `AUTO_SEED_EMPTY_DB=false`)*:
+```powershell
+cd VoiceMart-AI\backend
+$env:DATABASE_URL="postgresql+psycopg://USER:PASSWORD@NEON_HOST/voicemart_ai?sslmode=require"
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\python.exe -m app.database.seed
+.\.venv\Scripts\python.exe -m app.database.seed_knowledge
+```
 
-## 4. Deployment & Release Handoff Checklist
-
-- [ ] `DATABASE_URL` normalized cleanly to `postgresql+psycopg://...` and `DB_SSL_MODE=require` enabled.
-- [ ] `DB_POOL_SIZE=5` and `DB_MAX_OVERFLOW=5` configured safely for starter PostgreSQL connection limits.
-- [ ] `GEMINI_API_KEY` and `CORS_ORIGINS` set in Render Environment (no secrets committed to Git).
-- [ ] `alembic upgrade head` succeeded on Render boot (`GET /api/v1/health/ready` returns `database_connected: true`).
-- [ ] Catalog + knowledge seeded once and FAISS index built on `/app/data/faiss_index` (`faiss_available: true`, `vector_count > 0`).
-- [ ] After Render URL verification, update `mobile/config/production.json` and rebuild the signed release APK + SHA-256 checksum on [docs/distribution/index.html](distribution/index.html).
-
----
-
-## 5. Graceful Shutdown & Zero-Downtime Rollouts
-
-- `start.sh` uses `exec uvicorn ...` so `SIGTERM` reaches Uvicorn directly (PID 1).
-- FastAPI `lifespan` runs `engine.dispose()` cleanly on shutdown.
-- `EXPOSE_DOCS_IN_PRODUCTION=false` disables public `/api/v1/docs` and `/api/v1/openapi.json` in production.
+### Step C — Publish Distribution Page & APK on GitHub (After Render URL Verification)
+1. Only **after** Render HTTPS endpoints pass verification, update `API_BASE_URL` in [mobile/config/production.json](../mobile/config/production.json) and rebuild the signed release APK locally (never commit `key.properties` or `upload-keystore.jks`).
+2. Compute the new APK SHA-256 checksum (`Get-FileHash app-release.apk -Algorithm SHA256`), update [docs/distribution/index.html](distribution/index.html) and `.sha256`, and push to GitHub.
+3. In GitHub -> **Releases -> Draft a new release** (e.g., tag `v1.0.0`):
+   - Upload `app-release.apk` renamed to `voicemart-ai-v1.0.0-release.apk`.
+   - Upload `voicemart-ai-v1.0.0-release.apk.sha256`.
+4. In GitHub -> **Settings -> Pages**:
+   - Serve `/docs` from branch `main` (or publish `docs/distribution/`), then open `https://akshayk2255.github.io/Voicemart/distribution/`.

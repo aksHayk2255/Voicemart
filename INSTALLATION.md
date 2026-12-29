@@ -65,9 +65,9 @@ adb install -r mobile\build\app\outputs\flutter-apk\app-release.apk
 
 ---
 
-## Hosting the Public Distribution Page
+## Hosting via GitHub Pages & GitHub Releases ($0 Cost)
 
 The responsive, screen-reader-accessible download page is located at [docs/distribution/index.html](docs/distribution/index.html).
-To publish on GitHub Pages, Cloudflare Pages, or Netlify:
-1. Copy `mobile/build/app/outputs/flutter-apk/app-release.apk` alongside `docs/distribution/index.html` as `voicemart-ai-v1.0.0-release.apk` (or update the `<a href="...">` URL in `index.html` to point to a GitHub Release asset).
-2. Deploy `docs/distribution/` over HTTPS.
+To publish at zero cost:
+1. Create a **GitHub Release** (e.g., tag `v1.0.0`) and upload `mobile/build/app/outputs/flutter-apk/app-release.apk` renamed as `voicemart-ai-v1.0.0-release.apk` alongside `voicemart-ai-v1.0.0-release.apk.sha256`.
+2. Enable **GitHub Pages** from `main` -> `/docs`, making your public APK distribution page live at `/distribution/`.

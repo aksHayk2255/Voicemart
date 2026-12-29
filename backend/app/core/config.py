@@ -89,6 +89,10 @@ class Settings(BaseSettings):
     # Privacy & Data Retention (Phase 12)
     user_data_retention_days: int = Field(default=365, ge=30, le=3650)
 
+    # Zero-cost ephemeral deployment lifecycle hooks (opt-in)
+    auto_seed_empty_db: bool = False
+    rebuild_faiss_on_start: bool = False
+
     @property
     def is_production(self) -> bool:
         return self.environment.strip().lower() == "production"
