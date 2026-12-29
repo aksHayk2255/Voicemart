@@ -12,6 +12,7 @@ import '../models/product.dart';
 import '../models/shopping_plan.dart';
 import '../widgets/accessible_button.dart';
 import '../widgets/demo_banner.dart';
+import '../widgets/input_mode_toggle.dart';
 import '../widgets/product_visual.dart';
 
 /// Conversational VoiceMart Assistant screen pairing hands-free voice I/O
@@ -28,6 +29,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   late final AnimationController _pulseController;
+  VoiceService? _voiceRef;
   String _recognizedSpeech = '';
   bool _announced = false;
   int _lastMessageCount = 0;
@@ -49,10 +51,73 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
 
   @override
   void dispose() {
+    if (_voiceRef?.onSpeechCompleted == _handleHandsFreeSpeechCompleted) {
+      _voiceRef?.onSpeechCompleted = null;
+    }
     _pulseController.dispose();
     _scrollController.dispose();
     _textController.dispose();
     super.dispose();
+  }
+
+  void _handleHandsFreeSpeechCompleted() {
+    if (!mounted) return;
+    final appState = AppStateScope.of(context);
+    final voice = VoiceServiceScope.of(context);
+    if (!appState.handsFreeVoiceControl || !voice.handsFreeEnabled) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (voice.isListening || voice.isProcessing) return;
+
+    Future<void>.delayed(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      if (!appState.handsFreeVoiceControl || !voice.handsFreeEnabled) return;
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (voice.isListening || voice.isProcessing || voice.isSpeaking) return;
+      _startListeningNow();
+    });
+  }
+
+  Future<void> _setInputMode({required bool fullVoice}) async {
+    final appState = AppStateScope.of(context);
+    final voice = VoiceServiceScope.of(context);
+    if (fullVoice) {
+      voice.setVoiceOutputEnabled(true);
+      voice.setHandsFreeEnabled(true);
+      await appState.setHandsFreeVoiceControl(true);
+      if (!mounted) return;
+      await voice.speak(
+        'Full Voice Control active. Speak your shopping command after this prompt.',
+        context: context,
+      );
+    } else {
+      voice.setHandsFreeEnabled(false);
+      await voice.stopListening();
+      voice.resetToIdle();
+      await appState.setHandsFreeVoiceControl(false);
+    }
+  }
+
+  Future<void> _startListeningNow() async {
+    final voice = VoiceServiceScope.of(context);
+    if (voice.isListening) return;
+    _pulseController.repeat(reverse: true);
+    final started = await voice.startListening(
+      context: context,
+      onTranscript: (text) {
+        if (mounted) {
+          setState(() => _recognizedSpeech = text);
+        }
+      },
+      onFinalTranscript: (finalText) {
+        _pulseController.stop();
+        if (mounted && finalText.trim().isNotEmpty) {
+          _submitPrompt(finalText, fromVoice: true);
+        }
+      },
+    );
+    if (!started && mounted) {
+      _pulseController.stop();
+    }
   }
 
   @override
@@ -60,14 +125,20 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     super.didChangeDependencies();
     final appState = AppStateScope.of(context);
     final voice = VoiceServiceScope.of(context);
+    _voiceRef = voice;
+    voice.setHandsFreeEnabled(appState.handsFreeVoiceControl);
+    voice.onSpeechCompleted = _handleHandsFreeSpeechCompleted;
     if (!_announced) {
       _announced = true;
-      if (appState.isBlindMode && appState.autoSpeakScreens) {
+      if ((appState.isBlindMode || appState.handsFreeVoiceControl) &&
+          appState.autoSpeakScreens) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
             voice.announceScreenTransition(
               context,
-              'Voice Assistant ready. Tap the microphone button or type a shopping command.',
+              appState.handsFreeVoiceControl
+                  ? 'Full Voice Control ready. Speak your shopping command after this prompt, or say switch to manual mode.'
+                  : 'Voice Assistant ready. Tap the microphone button or type a shopping command.',
               autoSpeakScreens: appState.autoSpeakScreens,
             );
           }
@@ -108,7 +179,48 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
 
     setState(() => _recognizedSpeech = prompt);
 
-    if (appState.isBlindMode) {
+    if (lower == 'stop listening' ||
+        lower.contains('exit voice mode') ||
+        lower.contains('exit voice control') ||
+        lower.contains('manual mode') ||
+        lower.contains('switch to manual')) {
+      _textController.clear();
+      await _setInputMode(fullVoice: false);
+      if (mounted && fromVoice) {
+        await voice.speak(
+          'Switched to Manual Input mode. You can type your requests anytime.',
+          context: context,
+        );
+      }
+      return;
+    }
+
+    if (lower.contains('hands free') ||
+        lower.contains('full voice mode') ||
+        lower.contains('full voice control') ||
+        lower.contains('start voice control')) {
+      _textController.clear();
+      await _setInputMode(fullVoice: true);
+      return;
+    }
+
+    if (appState.isBlindMode || appState.handsFreeVoiceControl) {
+      final handledNav = await BlindVoiceNavigator.handleCommonNavigationOrSummary(
+        context,
+        appState,
+        voice,
+        prompt,
+        screenSummary:
+            'VoiceMart Assistant screen. ${appState.lastAssistantResponse}',
+        helpText:
+            'Say what you want to buy with a budget, add first item, open cart, go to checkout, open orders, or say switch to manual mode.',
+      );
+      if (handledNav) {
+        _textController.clear();
+        return;
+      }
+      if (!mounted) return;
+
       if (lower.contains('confirm shopping plan') ||
           lower.contains('confirm plan') ||
           lower.contains('approve plan')) {
@@ -211,7 +323,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
     await voice.speak(parsed.spokenReply, context: context);
 
     if (fromVoice &&
-        appState.isBlindMode &&
+        (appState.isBlindMode || appState.handsFreeVoiceControl) &&
         (parsed.intent == VoiceCommandIntent.openCart ||
             parsed.intent == VoiceCommandIntent.goToCheckout) &&
         parsed.suggestedRoute != null &&
@@ -231,25 +343,7 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
       return;
     }
 
-    _pulseController.repeat(reverse: true);
-    final started = await voice.startListening(
-      context: context,
-      onTranscript: (text) {
-        if (mounted) {
-          setState(() => _recognizedSpeech = text);
-        }
-      },
-      onFinalTranscript: (finalText) {
-        _pulseController.stop();
-        if (mounted && finalText.trim().isNotEmpty) {
-          _submitPrompt(finalText, fromVoice: true);
-        }
-      },
-    );
-
-    if (!started && mounted) {
-      _pulseController.stop();
-    }
+    await _startListeningNow();
   }
 
   double? _averageRating(List<Product> products) {
@@ -293,11 +387,17 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
           scheme.onSecondaryContainer,
           Icons.volume_up_rounded,
         ),
-      VoiceState.error => (
-          scheme.errorContainer,
-          scheme.onErrorContainer,
-          Icons.error_outline_rounded,
-        ),
+      VoiceState.error => voice.isTimeoutError
+          ? (
+              isDark ? const Color(0xFF3A2F13) : const Color(0xFFFEF3C7),
+              isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E),
+              Icons.mic_off_outlined,
+            )
+          : (
+              scheme.errorContainer,
+              scheme.onErrorContainer,
+              Icons.error_outline_rounded,
+            ),
     };
 
     final messages = appState.conversationHistory;
@@ -408,6 +508,15 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
       body: SafeArea(
         child: Column(
           children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+              child: InputModeToggle(
+                compact: true,
+                fullVoiceActive: appState.handsFreeVoiceControl,
+                onSelectManual: () => _setInputMode(fullVoice: false),
+                onSelectFullVoice: () => _setInputMode(fullVoice: true),
+              ),
+            ),
             // Show diagnostics/status strip only when active, error, fallback error, or Blind Mode
             if (appState.isBlindMode ||
                 (appState.usingAssistantFallback &&
@@ -457,7 +566,9 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      'Status: ${state.label}',
+                                      voice.isTimeoutError
+                                          ? 'Status: Waiting for voice'
+                                          : 'Status: ${state.label}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: textTheme.bodySmall?.copyWith(
@@ -469,15 +580,26 @@ class _VoiceAssistantScreenState extends State<VoiceAssistantScreen>
                                         voice.statusMessage!.isNotEmpty)
                                       Text(
                                         voice.statusMessage!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 3,
+                                        softWrap: true,
                                         style: textTheme.labelSmall?.copyWith(
-                                          color: stateFg.withValues(alpha: 0.85),
+                                          color: stateFg.withValues(alpha: 0.9),
                                         ),
                                       ),
                                   ],
                                 ),
                               ),
+                              if (state == VoiceState.error)
+                                IconButton(
+                                  tooltip: 'Dismiss message',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(
+                                    Icons.close_rounded,
+                                    color: stateFg,
+                                    size: 18,
+                                  ),
+                                  onPressed: voice.resetToIdle,
+                                ),
                             ],
                           ),
                         ),

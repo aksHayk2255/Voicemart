@@ -40,6 +40,7 @@ COPY static ./static
 COPY start.sh ./start.sh
 
 RUN mkdir -p /app/data/faiss_index \
+    && sed -i 's/\r$//' /app/start.sh \
     && chmod +x /app/start.sh \
     && chown -R voicemart:voicemart /app
 

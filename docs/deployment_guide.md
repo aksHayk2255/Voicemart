@@ -1,12 +1,13 @@
 # VoiceMart AI — Cloud & Docker Deployment Guide
 
-## 1. Recommended Cloud Backend Platform
+## 1. Selected Cloud Backend Platform: Render
 
-**Selected Platform: Render (Web Service + Persistent Disk + Managed PostgreSQL)**
+**Blueprint Architecture (`render.yaml`):**
+- **Web Service (`voicemart-ai-backend`):** Docker runtime (`backend/Dockerfile`), `plan: starter` (required for Render Persistent Disks), `healthCheckPath: /api/v1/health/ready`, single Uvicorn worker with proxy header trust (`--proxy-headers --forwarded-allow-ips="*"`).
+- **Database (`voicemart-db`):** Render Managed PostgreSQL 17 (`postgresMajorVersion: "17"`, `databaseName: voicemart_ai`, SSL `require`), linked cleanly via `fromDatabase`. Backend `Settings` automatically normalizes `postgres://` and `postgresql://` connection strings to `postgresql+psycopg://` for SQLAlchemy 2.0 + `psycopg` v3 and Alembic.
+- **Persistent Disk:** Mounted at `/app/data` (`sizeGB: 1`) with `FAISS_INDEX_DIR=/app/data/faiss_index` so FAISS vectors (`index.faiss` + `metadata.json`) survive restarts and redeployments without rebuilding on every boot.
 
-Rationale compared against AWS ECS, Google Cloud Run, Azure Container Apps, and Railway:
-- **Persistent Storage**: Cloud Run / App Runner containers have ephemeral local filesystems that wipe FAISS indexes on redeploy unless paired with Cloud Storage FUSE/EFS. Render attaches a dedicated persistent disk cleanly (`mountPath: /app/data/faiss_index` in `render.yaml`) alongside native managed PostgreSQL and built-in HTTPS.
-- **Note on Cost Tiers**: Render's Free tier lacks persistent disks (FAISS indexes would rebuild from PostgreSQL on cold start). Render Starter with a 1 GB persistent disk preserves `index.faiss` across restarts and deployments.
+---
 
 ## 2. Docker Local Production Verification
 
@@ -29,27 +30,48 @@ export GEMINI_API_KEY="<server-gemini-key>"
 docker compose -f docker-compose.production.yml up -d --build
 ```
 
-## 3. Cloud Backend Deployment Procedure (Render)
+---
 
-1. Provision Managed PostgreSQL (SSL enabled, private network / IP allowlist, automated daily backups).
-2. Connect the repository in Render using root [render.yaml](../render.yaml):
-   - Root Directory: `backend`
-   - Build Command: `pip install -r requirements.txt`
-   - Start Command: `./start.sh` (runs `alembic upgrade head`, then `exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-access-log --proxy-headers`)
-   - Health Check Path: `/api/v1/health/ready`
-   - Persistent Disk: `/app/data/faiss_index` (`1 GB`)
-3. Populate secret environment variables (`DATABASE_URL`, `GEMINI_API_KEY`, `CORS_ORIGINS`, auto-generated `JWT_SECRET_KEY`).
-4. Seed initial catalog if starting from an empty database:
+## 3. Render Blueprint Deployment Procedure
+
+1. Push the verified repository (ensuring `.env`, `key.properties`, `*.jks`, and `backend/data/` remain gitignored).
+2. In Render Dashboard, select **New -> Blueprint** and connect the repository containing [render.yaml](../render.yaml):
+   - Provisions Managed PostgreSQL 17 (`voicemart-db`) and Web Service (`voicemart-ai-backend`).
+   - Attaches a 1 GB persistent disk at `/app/data`.
+3. In Render Dashboard -> **voicemart-ai-backend -> Environment**, configure manual secrets (`sync: false`):
+   - `GEMINI_API_KEY`: Google AI Studio API key (kept strictly server-side).
+   - `CORS_ORIGINS`: Explicit HTTPS origin(s) allowed for web/admin clients (comma-separated, no `*` wildcard).
+4. Wait for the first deploy: `start.sh` ensures `/app/data/faiss_index` exists, executes `alembic upgrade head` (halting startup if any migration fails), and starts Uvicorn on `$PORT`.
+5. Open Render **Shell** once on initial deployment to run the idempotent seeders and build initial FAISS vectors:
    ```bash
    python -m app.database.seed
+   python -m app.database.seed_knowledge
+   python -c "from app.database.session import SessionLocal; from app.rag import RagIndexManager; db=SessionLocal(); print(RagIndexManager().rebuild_index(db)); db.close()"
    ```
-5. Verify HTTPS health and endpoints:
+   - `app.database.seed` safely inserts the 5 official categories (`Furniture`, `Electronics`, `Lighting`, `Home Appliances`, `Accessories`) and 45 catalog products without duplicating existing rows.
+   - `app.database.seed_knowledge` safely inserts curated accessibility guides and hardware notes.
+   - `RagIndexManager().rebuild_index(db)` writes `index.faiss` and `metadata.json` onto persistent `/app/data/faiss_index`. Future catalog changes incrementally update only modified/added chunks.
+6. Verify live HTTPS readiness & API responses:
    ```bash
-   curl https://api.yourdomain.com/api/v1/health/ready
+   curl https://<your-render-service>.onrender.com/api/v1/health/ready
+   curl https://<your-render-service>.onrender.com/api/v1/products?page_size=5
    ```
 
-## 4. Graceful Shutdown & Zero-Downtime Rollouts
+---
+
+## 4. Deployment & Release Handoff Checklist
+
+- [ ] `DATABASE_URL` normalized cleanly to `postgresql+psycopg://...` and `DB_SSL_MODE=require` enabled.
+- [ ] `DB_POOL_SIZE=5` and `DB_MAX_OVERFLOW=5` configured safely for starter PostgreSQL connection limits.
+- [ ] `GEMINI_API_KEY` and `CORS_ORIGINS` set in Render Environment (no secrets committed to Git).
+- [ ] `alembic upgrade head` succeeded on Render boot (`GET /api/v1/health/ready` returns `database_connected: true`).
+- [ ] Catalog + knowledge seeded once and FAISS index built on `/app/data/faiss_index` (`faiss_available: true`, `vector_count > 0`).
+- [ ] After Render URL verification, update `mobile/config/production.json` and rebuild the signed release APK + SHA-256 checksum on [docs/distribution/index.html](distribution/index.html).
+
+---
+
+## 5. Graceful Shutdown & Zero-Downtime Rollouts
 
 - `start.sh` uses `exec uvicorn ...` so `SIGTERM` reaches Uvicorn directly (PID 1).
 - FastAPI `lifespan` runs `engine.dispose()` cleanly on shutdown.
-- `EXPOSE_DOCS_IN_PRODUCTION=false` hides `/api/v1/docs` and `/api/v1/openapi.json` publicly in production.
+- `EXPOSE_DOCS_IN_PRODUCTION=false` disables public `/api/v1/docs` and `/api/v1/openapi.json` in production.

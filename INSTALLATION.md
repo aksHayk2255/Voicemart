@@ -1,0 +1,73 @@
+# VoiceMart AI — Android Public APK Installation Guide
+
+This guide explains how to verify and install the signed VoiceMart AI Android release APK outside the Google Play Store.
+
+---
+
+## Release Artifact Details
+
+- **Application Name:** VoiceMart AI
+- **Package ID:** `com.voicemart.ai.voicemart_ai`
+- **Version:** `1.0.0` (Build `1`)
+- **Signed APK Location (local build):** `mobile/build/app/outputs/flutter-apk/app-release.apk`
+- **File Size:** `57,976,086` bytes (`55.3 MB`)
+- **APK SHA-256 Checksum:**
+  ```text
+  bbfc15dc1893b7fba09f79a1e826df25d250e5d9b91d2579721c2e64945282b0
+  ```
+- **Release Signing Certificate SHA-256:**
+  ```text
+  A5:6B:B0:64:0D:1E:18:CB:F1:5B:7D:7E:CA:75:59:68:B7:D3:CE:FA:70:45:C8:5A:0D:42:61:F8:F1:F5:15:67
+  ```
+- **Configured Production Backend URL:** `https://unestimated-breakably-eugenio.ngrok-free.dev/api/v1` (HTTPS enforced; release builds block cleartext HTTP and `localhost`/`10.0.2.2`)
+
+---
+
+## Step 1: Verify Checksum & Signature
+
+### Windows (PowerShell)
+```powershell
+Get-FileHash .\app-release.apk -Algorithm SHA256
+```
+
+### macOS / Linux
+```bash
+sha256sum app-release.apk
+```
+
+### Android Signing Certificate Check
+```powershell
+apksigner verify --print-certs .\app-release.apk
+```
+Verify the APK SHA-256 digest matches `bbfc15dc1893b7fba09f79a1e826df25d250e5d9b91d2579721c2e64945282b0` and the v2 certificate digest matches `a56bb0640d1e18cbf15b7d7eca755968b7d3cefa7045c85a0d4261f8f1f51567` (`A5:6B:B0:64:0D:1E:18:CB:F1:5B:7D:7E:CA:75:59:68:B7:D3:CE:FA:70:45:C8:5A:0D:42:61:F8:F1:F5:15:67`).
+
+---
+
+## Step 2: Install on Android Device (Sideload)
+
+1. Transfer or download `app-release.apk` (renamed as `voicemart-ai-v1.0.0-release.apk` on your distribution server) onto your Android 7.0+ phone.
+2. Open the APK from Chrome / Files.
+3. When Android asks to allow installing unknown apps, tap **Settings** -> toggle **Allow from this source** -> navigate back.
+4. Tap **Install**, wait for completion, then tap **Open**.
+
+### Alternatively Install Over USB (ADB)
+```powershell
+adb install -r mobile\build\app\outputs\flutter-apk\app-release.apk
+```
+
+---
+
+## Step 3: First-Time Accessibility & Voice Setup
+
+1. Choose **Blind Accessibility Mode** (large controls, automatic screen summaries, high-contrast layout, full TalkBack semantics) or **Regular Shopping Mode**.
+2. Register or Sign In using email and password.
+3. Open **Voice Assistant** and grant **Microphone** access when prompted to speak multi-item shopping plans, budgets, cart actions, and order confirmations (text input works even if microphone permission is denied).
+
+---
+
+## Hosting the Public Distribution Page
+
+The responsive, screen-reader-accessible download page is located at [docs/distribution/index.html](docs/distribution/index.html).
+To publish on GitHub Pages, Cloudflare Pages, or Netlify:
+1. Copy `mobile/build/app/outputs/flutter-apk/app-release.apk` alongside `docs/distribution/index.html` as `voicemart-ai-v1.0.0-release.apk` (or update the `<a href="...">` URL in `index.html` to point to a GitHub Release asset).
+2. Deploy `docs/distribution/` over HTTPS.

@@ -50,13 +50,22 @@ def test_production_config_validation_rejects_insecure_defaults() -> None:
         environment="production",
         debug=True,
         jwt_secret_key="S" * 48,
-        database_url="postgresql+psycopg://user:pass@db.example.com:5432/voicemart?sslmode=require",
+        database_url="postgres://user:pass@db.example.com:5432/voicemart?sslmode=require",
         db_ssl_mode="require",
         cors_origins=["https://admin.voicemart.example.com"],
     )
     assert prod.is_production is True
     assert prod.debug is False
     assert prod.db_ssl_mode == "require"
+    assert prod.database_url.startswith("postgresql+psycopg://")
+
+    pg_std = Settings(
+        environment="production",
+        jwt_secret_key="S" * 48,
+        database_url="postgresql://user:pass@dpg-123.oregon-postgres.render.com/voicemart_ai",
+        cors_origins=["https://admin.voicemart.example.com"],
+    )
+    assert pg_std.database_url == "postgresql+psycopg://user:pass@dpg-123.oregon-postgres.render.com/voicemart_ai"
 
 
 def test_log_scrubbing_and_rate_limiter_buckets() -> None:

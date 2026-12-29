@@ -46,8 +46,11 @@ class VoiceService extends ChangeNotifier {
   bool _sttReady = false;
   bool _isStartingListen = false;
   bool _voiceOutputEnabled = true;
+  bool _handsFreeEnabled = false;
+  int _consecutiveTimeouts = 0;
   bool _isPaused = false;
   bool _preserveErrorState = false;
+  VoidCallback? onSpeechCompleted;
   String _language = 'en-IN';
   double _speechRate = 0.5;
   double _pitch = 1.0;
@@ -63,6 +66,12 @@ class VoiceService extends ChangeNotifier {
   bool get ttsReady => _ttsReady;
   bool get sttReady => _sttReady;
   bool get voiceOutputEnabled => _voiceOutputEnabled;
+  bool get handsFreeEnabled => _handsFreeEnabled;
+  bool get isTimeoutError {
+    final msg = _lastErrorMessage?.toLowerCase() ?? '';
+    return _state == VoiceState.error &&
+        (msg.contains('timeout') || msg.contains('no speech'));
+  }
   bool get isPaused => _isPaused;
   String get language => _language;
   double get speechRate => _speechRate;
@@ -122,12 +131,16 @@ class VoiceService extends ChangeNotifier {
       _tts.setCompletionHandler(() {
         _isPaused = false;
         _spokenProgressOffset = 0;
+        final wasErrorPreserved = _preserveErrorState;
         if (!_preserveErrorState && _state == VoiceState.speaking) {
           _state = VoiceState.idle;
           _statusMessage = null;
         }
         _preserveErrorState = false;
         notifyListeners();
+        if (!wasErrorPreserved && _handsFreeEnabled) {
+          onSpeechCompleted?.call();
+        }
       });
       _tts.setCancelHandler(() {
         _isPaused = false;
@@ -229,6 +242,7 @@ class VoiceService extends ChangeNotifier {
       _lastErrorMessage =
           'Microphone permission denied. Enable microphone access in Android Settings or use text input.';
     } else if (msg.contains('timeout') || msg.contains('no_match')) {
+      _consecutiveTimeouts += 1;
       _lastErrorMessage =
           'No speech detected before timeout. Tap the microphone to try again.';
     } else if (msg.contains('network')) {
@@ -299,10 +313,22 @@ class VoiceService extends ChangeNotifier {
     }
   }
 
+  void setHandsFreeEnabled(bool enabled) {
+    if (_handsFreeEnabled == enabled) return;
+    _handsFreeEnabled = enabled;
+    _consecutiveTimeouts = 0;
+    notifyListeners();
+  }
+
+  /// Whether hands-free listening should pause after repeated silent timeouts.
+  bool get canAutoListenAfterTimeout =>
+      _handsFreeEnabled && _consecutiveTimeouts < 2;
+
   void resetToIdle() {
     _cancelListenTimeout();
     _isPaused = false;
     _preserveErrorState = false;
+    _consecutiveTimeouts = 0;
     _soundLevel = 0.0;
     _state = VoiceState.idle;
     _statusMessage = null;
@@ -478,6 +504,9 @@ class VoiceService extends ChangeNotifier {
       await _speechToText.listen(
         onResult: (SpeechRecognitionResult result) {
           _lastRecognizedText = result.recognizedWords;
+          if (result.recognizedWords.trim().isNotEmpty) {
+            _consecutiveTimeouts = 0;
+          }
           onTranscript(result.recognizedWords);
           if (result.finalResult) {
             _cancelListenTimeout();

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/app_constants.dart';
+import '../core/services/blind_voice_navigator.dart';
 import '../core/services/voice_service.dart';
 import '../core/state/app_state.dart';
 import '../data/demo_catalog.dart';
@@ -10,6 +11,7 @@ import '../widgets/cart_badge_button.dart';
 import '../widgets/demo_banner.dart';
 import '../widgets/ecommerce_grid_card.dart';
 import '../widgets/floating_ecommerce_nav.dart';
+import '../widgets/input_mode_toggle.dart';
 import '../widgets/mode_badge.dart';
 import '../widgets/voice_command_bar.dart';
 
@@ -23,13 +25,72 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _manualItemsController = TextEditingController();
+  final TextEditingController _manualBudgetController = TextEditingController();
   bool _announced = false;
   bool _catalogRequested = false;
 
   @override
   void dispose() {
     _searchController.dispose();
+    _manualItemsController.dispose();
+    _manualBudgetController.dispose();
     super.dispose();
+  }
+
+  Future<void> _activateManualMode() async {
+    final appState = AppStateScope.of(context);
+    final voice = VoiceServiceScope.of(context);
+    voice.setHandsFreeEnabled(false);
+    await voice.stopListening();
+    await appState.setHandsFreeVoiceControl(false, switchToBlindMode: false);
+    if (!mounted) return;
+    voice.resetToIdle();
+  }
+
+  Future<void> _activateFullVoiceMode() async {
+    final appState = AppStateScope.of(context);
+    final voice = VoiceServiceScope.of(context);
+    voice.setVoiceOutputEnabled(true);
+    voice.setHandsFreeEnabled(true);
+    await appState.setHandsFreeVoiceControl(true, switchToBlindMode: true);
+    if (!mounted) return;
+    await voice.speak(
+      'Full Voice Control enabled. Opening Voice Assistant. Speak your shopping command after the response.',
+      context: context,
+    );
+    if (!mounted) return;
+    Navigator.pushNamed(context, AppConstants.routeVoiceAssistant);
+  }
+
+  Future<void> _submitManualRequest() async {
+    final items = _manualItemsController.text.trim();
+    final budgetRaw =
+        _manualBudgetController.text.replaceAll(RegExp(r'[^0-9.]'), '').trim();
+    if (items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter what items you want to buy.'),
+        ),
+      );
+      return;
+    }
+    final appState = AppStateScope.of(context);
+    final voice = VoiceServiceScope.of(context);
+    final prompt = budgetRaw.isNotEmpty
+        ? 'I need $items under ₹$budgetRaw.'
+        : 'Find $items';
+    voice.setHandsFreeEnabled(false);
+    await appState.setHandsFreeVoiceControl(false);
+    final parsed = await appState.submitAssistantMessage(prompt);
+    if (!mounted) return;
+    _manualItemsController.clear();
+    _manualBudgetController.clear();
+    if (appState.voiceOutputEnabled && appState.isBlindMode) {
+      await voice.speak(parsed.spokenReply, context: context);
+    }
+    if (!mounted) return;
+    Navigator.pushNamed(context, AppConstants.routeVoiceAssistant);
   }
 
   String _welcomeAnnouncement(AppState appState) {
@@ -70,10 +131,37 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _handleVoiceTranscript(String transcript) async {
-    if (transcript.trim().isEmpty) return;
+    final cleaned = transcript.trim();
+    if (cleaned.isEmpty) return;
+    final lower = cleaned.toLowerCase();
     final appState = AppStateScope.of(context);
     final voice = VoiceServiceScope.of(context);
-    final parsed = await appState.submitAssistantMessage(transcript);
+
+    if (lower.contains('manual mode') ||
+        lower.contains('switch to manual') ||
+        lower.contains('exit voice') ||
+        lower == 'stop listening') {
+      await _activateManualMode();
+      if (mounted) {
+        voice.speak('Switched to Manual Input mode.', context: context);
+      }
+      return;
+    }
+
+    if (appState.isBlindMode || appState.handsFreeVoiceControl) {
+      final handled = await BlindVoiceNavigator.handleCommonNavigationOrSummary(
+        context,
+        appState,
+        voice,
+        cleaned,
+        screenSummary: _welcomeAnnouncement(appState),
+        helpText:
+            'Say what you need with a budget, open cart, open orders, open shopping plan, or say switch to manual mode.',
+      );
+      if (handled) return;
+    }
+
+    final parsed = await appState.submitAssistantMessage(cleaned);
     if (!mounted) return;
     voice.speak(parsed.spokenReply, context: context);
 
@@ -83,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
         parsed.suggestedRoute!,
         arguments: parsed.suggestedRoute == AppConstants.routeSearch &&
                 parsed.searchParams == null
-            ? (parsed.searchQuery ?? transcript)
+            ? (parsed.searchQuery ?? cleaned)
             : null,
       );
     }
@@ -207,10 +295,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 appState: appState,
                 voice: voice,
                 announcement: announcement,
+                onSelectManual: _activateManualMode,
+                onSelectFullVoice: _activateFullVoiceMode,
               )
             : _RegularShoppingHome(
                 appState: appState,
                 searchController: _searchController,
+                manualItemsController: _manualItemsController,
+                manualBudgetController: _manualBudgetController,
+                onSubmitManualRequest: _submitManualRequest,
+                onSelectManual: _activateManualMode,
+                onSelectFullVoice: _activateFullVoiceMode,
               ),
       ),
       bottomNavigationBar: appState.isBlindMode
@@ -251,11 +346,15 @@ class _BlindAccessibilityHome extends StatelessWidget {
     required this.appState,
     required this.voice,
     required this.announcement,
+    required this.onSelectManual,
+    required this.onSelectFullVoice,
   });
 
   final AppState appState;
   final VoiceService voice;
   final String announcement;
+  final VoidCallback onSelectManual;
+  final VoidCallback onSelectFullVoice;
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +368,12 @@ class _BlindAccessibilityHome extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          InputModeToggle(
+            fullVoiceActive: true,
+            onSelectManual: onSelectManual,
+            onSelectFullVoice: onSelectFullVoice,
+          ),
+          const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -473,10 +578,20 @@ class _RegularShoppingHome extends StatelessWidget {
   const _RegularShoppingHome({
     required this.appState,
     required this.searchController,
+    required this.manualItemsController,
+    required this.manualBudgetController,
+    required this.onSubmitManualRequest,
+    required this.onSelectManual,
+    required this.onSelectFullVoice,
   });
 
   final AppState appState;
   final TextEditingController searchController;
+  final TextEditingController manualItemsController;
+  final TextEditingController manualBudgetController;
+  final VoidCallback onSubmitManualRequest;
+  final VoidCallback onSelectManual;
+  final VoidCallback onSelectFullVoice;
 
   static const Color _emerald = Color(0xFF0D7A5F);
   static const Color _emeraldLight = Color(0xFFE6F4EF);
@@ -604,6 +719,12 @@ class _RegularShoppingHome extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            InputModeToggle(
+              fullVoiceActive: appState.handsFreeVoiceControl,
+              onSelectManual: onSelectManual,
+              onSelectFullVoice: onSelectFullVoice,
+            ),
+            const SizedBox(height: 12),
             // Clean Assistant-Style Search Bar & Greeting Header Card
             Container(
               padding: const EdgeInsets.all(14),
@@ -806,6 +927,126 @@ class _RegularShoppingHome extends StatelessWidget {
                         ),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Manual Shopping Request Card for Regular Users (No Microphone Required)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: isDark ? scheme.surfaceContainerLow : Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: scheme.outlineVariant.withValues(alpha: 0.7),
+                ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.03),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.keyboard_alt_outlined,
+                        size: 16,
+                        color: emeraldColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'MANUAL SHOPPING INPUT',
+                        style: TextStyle(
+                          color: emeraldColor,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: TextField(
+                          controller: manualItemsController,
+                          textInputAction: TextInputAction.next,
+                          decoration: InputDecoration(
+                            labelText: 'Items needed',
+                            hintText: 'e.g., chair, table, lamp',
+                            isDense: true,
+                            filled: true,
+                            fillColor: isDark
+                                ? scheme.surfaceContainerHigh
+                                : const Color(0xFFF8FAFC),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: scheme.outlineVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: manualBudgetController,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.send,
+                          onSubmitted: (_) => onSubmitManualRequest(),
+                          decoration: InputDecoration(
+                            labelText: 'Budget (₹)',
+                            hintText: '10000',
+                            isDense: true,
+                            filled: true,
+                            fillColor: isDark
+                                ? scheme.surfaceContainerHigh
+                                : const Color(0xFFF8FAFC),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide(
+                                color: scheme.outlineVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: navyColor,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 44),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: onSubmitManualRequest,
+                    icon: const Icon(Icons.search_rounded, size: 18),
+                    label: const Text('Find Plan Manually'),
                   ),
                 ],
               ),

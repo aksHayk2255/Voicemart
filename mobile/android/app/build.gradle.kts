@@ -51,14 +51,19 @@ android {
     buildTypes {
         release {
             val hasReleaseKey = signingConfigs.getByName("release").storeFile != null
-            signingConfig = if (hasReleaseKey) {
-                signingConfigs.getByName("release")
-            } else {
-                // Local verification fallback only; production distribution MUST supply key.properties or KEYSTORE_PATH
-                signingConfigs.getByName("debug")
+            if (!hasReleaseKey) {
+                throw GradleException(
+                    "Release signing keystore is not configured. Provide mobile/android/key.properties " +
+                        "or set KEYSTORE_PATH, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD."
+                )
             }
-            isMinifyEnabled = false
-            isShrinkResources = false
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

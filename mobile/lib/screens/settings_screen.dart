@@ -104,6 +104,23 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: appState.setAutoSpeakScreens,
                   ),
                   const Divider(height: 1),
+                  SwitchListTile(
+                    title: const Text('Full Voice Control (Hands-Free)'),
+                    subtitle: const Text(
+                      'Automatically listens after each reply for hands-free navigation from search to checkout',
+                    ),
+                    value: appState.handsFreeVoiceControl,
+                    onChanged: (enabled) async {
+                      voice.setHandsFreeEnabled(enabled);
+                      if (enabled) {
+                        voice.setVoiceOutputEnabled(true);
+                      } else {
+                        await voice.stopListening();
+                      }
+                      await appState.setHandsFreeVoiceControl(enabled);
+                    },
+                  ),
+                  const Divider(height: 1),
                   Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(

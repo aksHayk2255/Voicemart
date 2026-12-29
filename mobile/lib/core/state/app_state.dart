@@ -91,6 +91,7 @@ class AppState extends ChangeNotifier {
   String _speechLanguage = 'en-IN';
   bool _voiceOutputEnabled = true;
   bool _autoSpeakScreens = true;
+  bool _handsFreeVoiceControl = false;
   bool _onboardingComplete = false;
 
   // Authentication state (JWT stored exclusively in TokenStorage, never SharedPreferences)
@@ -195,6 +196,7 @@ class AppState extends ChangeNotifier {
   String get speechLanguage => _speechLanguage;
   bool get voiceOutputEnabled => _voiceOutputEnabled;
   bool get autoSpeakScreens => _autoSpeakScreens;
+  bool get handsFreeVoiceControl => _handsFreeVoiceControl;
   bool get onboardingComplete => _onboardingComplete;
   VoiceSessionContext get voiceContext => _voiceContext;
 
@@ -322,6 +324,8 @@ class AppState extends ChangeNotifier {
           prefs.getBool(AppConstants.prefVoiceOutputEnabled) ?? true;
       _autoSpeakScreens =
           prefs.getBool(AppConstants.prefAutoSpeak) ?? isBlindMode;
+      _handsFreeVoiceControl =
+          prefs.getBool(AppConstants.prefHandsFreeVoiceControl) ?? false;
       _onboardingComplete =
           prefs.getBool(AppConstants.prefOnboardingComplete) ?? false;
     } catch (_) {
@@ -684,6 +688,43 @@ class AppState extends ChangeNotifier {
       await prefs.setBool(AppConstants.prefAutoSpeak, enabled);
     } catch (_) {}
     unawaited(syncPreferencesToBackend());
+  }
+
+  /// Toggles continuous hands-free Full Voice Control mode.
+  ///
+  /// When enabled, spoken output and screen summaries are turned on so the user
+  /// can navigate and shop hands-free from search through checkout.
+  Future<void> setHandsFreeVoiceControl(
+    bool enabled, {
+    bool? switchToBlindMode,
+  }) async {
+    _handsFreeVoiceControl = enabled;
+    if (enabled) {
+      _voiceOutputEnabled = true;
+      _autoSpeakScreens = true;
+      if (switchToBlindMode == true) {
+        _operatingMode = OperatingMode.blindAccessibility;
+      }
+    } else if (switchToBlindMode == false) {
+      _operatingMode = OperatingMode.regularShopping;
+    }
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(AppConstants.prefHandsFreeVoiceControl, enabled);
+      await prefs.setBool(
+        AppConstants.prefVoiceOutputEnabled,
+        _voiceOutputEnabled,
+      );
+      await prefs.setBool(AppConstants.prefAutoSpeak, _autoSpeakScreens);
+      await prefs.setString(
+        AppConstants.prefOperatingMode,
+        _operatingMode.storageValue,
+      );
+    } catch (_) {}
+    if (switchToBlindMode != null || enabled) {
+      unawaited(syncPreferencesToBackend());
+    }
   }
 
   Future<void> completeOnboarding() async {

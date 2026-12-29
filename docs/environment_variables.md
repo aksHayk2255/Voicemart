@@ -8,9 +8,10 @@
 | `DEBUG` | Yes | `false` | Forced `false` when `ENVIRONMENT=production` |
 | `EXPOSE_DOCS_IN_PRODUCTION` | Recommended | `false` | Controls `/api/v1/docs` and `/api/v1/openapi.json` exposure in production |
 | `LOG_LEVEL` | Recommended | `INFO` | JSON stdout logging level |
-| `DATABASE_URL` | Yes | localhost Postgres | Managed PostgreSQL URL (`postgresql+psycopg://...`) |
+| `DATABASE_URL` | Yes | localhost Postgres | Managed PostgreSQL URL (`postgres://` / `postgresql://` auto-normalized to `postgresql+psycopg://`) |
 | `DB_SSL_MODE` | Recommended | `""` | Set `require` / `verify-full` for SSL PostgreSQL connections |
-| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Recommended | `20` / `10` | SQLAlchemy connection pool bounds |
+| `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | Recommended | `20` / `10` (`5` / `5` on Render) | SQLAlchemy connection pool bounds |
+| `EMBEDDING_PROVIDER` | Recommended | `auto` (`local` on Render) | Embedding backend (`local`, `gemini`, `sentence_transformers`, `auto`) |
 | `JWT_SECRET_KEY` | Yes | `CHANGE_ME_IN_ENV` | Cryptographic secret `>=32` chars (blocked in production if weak/placeholder) |
 | `JWT_ALGORITHM` | Yes | `HS256` | JWT signing algorithm |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | Yes | `60` | Access token lifetime |

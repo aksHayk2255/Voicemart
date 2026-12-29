@@ -43,6 +43,22 @@ void main() {
     test('AppConstants exposes valid production-overridable API base URL', () {
       expect(AppConstants.apiBaseUrl, isNotEmpty);
       expect(AppConstants.appVersion, isNotEmpty);
+      expect(
+        AppConstants.isAllowedProductionUrl(
+          'https://unestimated-breakably-eugenio.ngrok-free.dev/api/v1',
+        ),
+        isTrue,
+      );
+      expect(
+        AppConstants.isAllowedProductionUrl('https://api.voicemart.example.com/api/v1'),
+        isTrue,
+      );
+      expect(AppConstants.isAllowedProductionUrl('http://10.0.2.2:8000/api/v1'), isFalse);
+      expect(AppConstants.isAllowedProductionUrl('http://localhost:8000/api/v1'), isFalse);
+      expect(AppConstants.isAllowedProductionUrl('https://localhost:8000/api/v1'), isFalse);
+      expect(AppConstants.isAllowedProductionUrl('https://127.0.0.1:8000/api/v1'), isFalse);
+      expect(AppConstants.isAllowedProductionUrl('http://api.voicemart.example.com/api/v1'), isFalse);
+      expect(AppConstants.isAllowedProductionUrl(''), isFalse);
     });
   });
 }

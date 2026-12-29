@@ -1,19 +1,26 @@
-# Render Cloud Blueprint (Starter plan with persistent disk for FAISS indexes + Managed PostgreSQL)
+# Render Cloud Blueprint (Docker Web Service + Persistent Disk + Managed PostgreSQL 17)
+version: "1"
+
+databases:
+  - name: voicemart-db
+    databaseName: voicemart_ai
+    user: voicemart_user
+    postgresMajorVersion: "17"
+
 services:
   - type: web
     name: voicemart-ai-backend
-    runtime: python
+    runtime: docker
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: ./start.sh
+    dockerfilePath: Dockerfile
+    dockerContext: .
+    plan: starter
     healthCheckPath: /api/v1/health/ready
     disk:
-      name: voicemart-faiss-disk
-      mountPath: /app/data/faiss_index
+      name: voicemart-data
+      mountPath: /app/data
       sizeGB: 1
     envVars:
-      - key: PYTHON_VERSION
-        value: "3.11.9"
       - key: ENVIRONMENT
         value: production
       - key: DEBUG
@@ -23,9 +30,15 @@ services:
       - key: LOG_LEVEL
         value: INFO
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: voicemart-db
+          property: connectionString
       - key: DB_SSL_MODE
         value: require
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "5"
       - key: JWT_SECRET_KEY
         generateValue: true
       - key: JWT_ALGORITHM
@@ -38,6 +51,8 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-2.5-flash
+      - key: EMBEDDING_PROVIDER
+        value: local
       - key: FAISS_INDEX_DIR
         value: /app/data/faiss_index
       - key: RATE_LIMIT_ENABLED

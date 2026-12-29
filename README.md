@@ -353,6 +353,15 @@ Detailed design docs: [docs/catalog_integration.md](docs/catalog_integration.md)
 
 ---
 
+## Public Android APK Release & Distribution
+
+VoiceMart AI can be built, signed, verified, and distributed outside the Google Play Store:
+- **Production Configuration:** Configured via [mobile/config/production.json](mobile/config/production.json) and enforced in release builds by `AppConstants.isAllowedProductionUrl` (HTTPS only; `localhost` and `10.0.2.2` blocked in release mode).
+- **Android Hardening:** [AndroidManifest.xml](mobile/android/app/src/main/AndroidManifest.xml) disables cleartext traffic (`usesCleartextTraffic="false"`), sets `allowBackup="false"`, and enforces [network_security_config.xml](mobile/android/app/src/main/res/xml/network_security_config.xml); [build.gradle.kts](mobile/android/app/build.gradle.kts) requires release keystore signing (`key.properties` / `upload-keystore.jks`, never committed) and enables R8 shrinking with [proguard-rules.pro](mobile/android/app/proguard-rules.pro).
+- **Installation & Public Download Page:** See [INSTALLATION.md](INSTALLATION.md), [docs/android_release.md](docs/android_release.md), and [docs/distribution/index.html](docs/distribution/index.html).
+
+---
+
 ## Production Hardening, Cloud Deployment & DevOps (Phase 12)
 
 Production documentation:
