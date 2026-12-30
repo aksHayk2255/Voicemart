@@ -179,9 +179,10 @@
         </a>
       </p>
       <p style="color: var(--muted); font-size: 0.92rem;">
-        Hosted free via <strong>GitHub Releases</strong> (checksum file:
-        <code>voicemart-ai-v1.0.0-release.apk.sha256</code>). Upload your signed
-        <code>app-release.apk</code> as <code>voicemart-ai-v1.0.0-release.apk</code> on your GitHub Release tag.
+        Distributed via
+        <a href="https://github.com/aksHayk2255/Voicemart/releases/tag/v1.0.0" style="color: var(--accent);">GitHub Releases (v1.0.0)</a>
+        • Checksum file:
+        <a href="./voicemart-ai-v1.0.0-release.apk.sha256" style="color: var(--accent);"><code>voicemart-ai-v1.0.0-release.apk.sha256</code></a>
       </p>
     </section>
 
@@ -189,7 +190,7 @@
       <h2 id="checksum-heading">Verify APK Integrity (SHA-256)</h2>
       <p>Always verify the SHA-256 checksum after downloading to confirm the APK has not been altered:</p>
       <p><strong>APK SHA-256 Checksum:</strong></p>
-      <pre id="sha256-value">bbfc15dc1893b7fba09f79a1e826df25d250e5d9b91d2579721c2e64945282b0</pre>
+      <pre id="sha256-value">5b13d00bf4fde62d89e6fb14db29ebdb966993b43751a4a589fabc88a0e111a6</pre>
       <button type="button" class="btn-secondary" onclick="copyChecksum()" aria-live="polite" id="copy-btn">
         Copy SHA-256 Checksum
       </button>
@@ -202,7 +203,10 @@
 Get-FileHash .\voicemart-ai-v1.0.0-release.apk -Algorithm SHA256
 
 # macOS / Linux
-sha256sum voicemart-ai-v1.0.0-release.apk</pre>
+sha256sum -c voicemart-ai-v1.0.0-release.apk.sha256
+
+# Android v2 Signing Certificate Verification
+apksigner verify --print-certs .\voicemart-ai-v1.0.0-release.apk</pre>
     </section>
 
     <section class="card" aria-labelledby="install-heading">

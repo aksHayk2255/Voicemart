@@ -31,7 +31,7 @@
 2. In Render Dashboard -> `voicemart-ai-backend` -> **Environment**, configure the three secret/manual variables (`sync: false`):
    - `DATABASE_URL`: Paste your Neon Free PostgreSQL connection string.
    - `GEMINI_API_KEY`: Paste your Google AI Studio API key (kept strictly server-side).
-   - `CORS_ORIGINS`: Set your GitHub Pages origin (e.g., `https://aksHayk2255.github.io`, no trailing slash, no `*`).
+   - `CORS_ORIGINS`: Set your GitHub Pages origin (e.g., `https://akshayk2255.github.io`, no trailing slash, no `*`).
 3. Trigger/wait for deploy completion. On first boot, Render automatically:
    - Executes `alembic upgrade head` against Neon.
    - Executes `seed_empty_database_if_needed(db)` (inserts 5 categories, 45 products, and curated knowledge docs once; skips safely on subsequent restarts).

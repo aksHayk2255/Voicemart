@@ -69,7 +69,7 @@ class ApiClient {
   ApiClient({
     http.Client? httpClient,
     String? baseUrl,
-    this.requestTimeout = const Duration(seconds: 15),
+    this.requestTimeout = const Duration(seconds: 25),
   })  : _httpClient = httpClient ?? http.Client(),
         baseUrl = (baseUrl ?? AppConstants.apiBaseUrl).replaceAll(RegExp(r'/+$'), '');
 
@@ -625,7 +625,7 @@ class ApiClient {
     if (AppConstants.isReleaseBuild &&
         !AppConstants.isAllowedProductionUrl(baseUrl)) {
       throw const ApiException(
-        message: 'Insecure or localhost API URL is blocked in release builds.',
+        message: 'Insecure, localhost, or temporary tunnel API URL is blocked in release builds.',
         errorCode: 'insecure_production_url',
         isNetworkError: true,
       );
@@ -637,9 +637,6 @@ class ApiClient {
         : baseUri;
     final headers = <String, String>{
       'Accept': 'application/json',
-      if (uri.host.endsWith('ngrok-free.dev') ||
-          uri.host.endsWith('ngrok-free.app'))
-        'ngrok-skip-browser-warning': 'true',
       if (body != null) 'Content-Type': 'application/json',
       if (accessToken != null && accessToken.isNotEmpty)
         'Authorization': 'Bearer $accessToken',

@@ -39,6 +39,7 @@ mobile/android/app/release/
 *.iml
 *.jks
 *.keystore
+*.apk
 
 # Databases & local data
 *.db

@@ -9,17 +9,20 @@ This guide explains how to verify and install the signed VoiceMart AI Android re
 - **Application Name:** VoiceMart AI
 - **Package ID:** `com.voicemart.ai.voicemart_ai`
 - **Version:** `1.0.0` (Build `1`)
+- **Public Distribution Page (GitHub Pages):** `https://akshayk2255.github.io/Voicemart/distribution/`
+- **GitHub Release Tag:** `https://github.com/aksHayk2255/Voicemart/releases/tag/v1.0.0`
+- **APK Download Asset URL:** `https://github.com/aksHayk2255/Voicemart/releases/latest/download/voicemart-ai-v1.0.0-release.apk`
 - **Signed APK Location (local build):** `mobile/build/app/outputs/flutter-apk/app-release.apk`
 - **File Size:** `57,976,086` bytes (`55.3 MB`)
 - **APK SHA-256 Checksum:**
   ```text
-  bbfc15dc1893b7fba09f79a1e826df25d250e5d9b91d2579721c2e64945282b0
+  5b13d00bf4fde62d89e6fb14db29ebdb966993b43751a4a589fabc88a0e111a6
   ```
 - **Release Signing Certificate SHA-256:**
   ```text
   A5:6B:B0:64:0D:1E:18:CB:F1:5B:7D:7E:CA:75:59:68:B7:D3:CE:FA:70:45:C8:5A:0D:42:61:F8:F1:F5:15:67
   ```
-- **Configured Production Backend URL:** `https://unestimated-breakably-eugenio.ngrok-free.dev/api/v1` (HTTPS enforced; release builds block cleartext HTTP and `localhost`/`10.0.2.2`)
+- **Configured Production Backend URL:** `https://voicemart-ai-backend-ijmm.onrender.com/api/v1` (HTTPS enforced; release builds block cleartext HTTP, temporary tunnels, and `localhost`/`10.0.2.2`)
 
 ---
 
@@ -32,14 +35,16 @@ Get-FileHash .\app-release.apk -Algorithm SHA256
 
 ### macOS / Linux
 ```bash
-sha256sum app-release.apk
+sha256sum voicemart-ai-v1.0.0-release.apk
+# Or verify using the downloaded .sha256 file:
+sha256sum -c voicemart-ai-v1.0.0-release.apk.sha256
 ```
 
 ### Android Signing Certificate Check
 ```powershell
 apksigner verify --print-certs .\app-release.apk
 ```
-Verify the APK SHA-256 digest matches `bbfc15dc1893b7fba09f79a1e826df25d250e5d9b91d2579721c2e64945282b0` and the v2 certificate digest matches `a56bb0640d1e18cbf15b7d7eca755968b7d3cefa7045c85a0d4261f8f1f51567` (`A5:6B:B0:64:0D:1E:18:CB:F1:5B:7D:7E:CA:75:59:68:B7:D3:CE:FA:70:45:C8:5A:0D:42:61:F8:F1:F5:15:67`).
+Verify the APK SHA-256 digest matches `5b13d00bf4fde62d89e6fb14db29ebdb966993b43751a4a589fabc88a0e111a6` and the v2 certificate digest matches `a56bb0640d1e18cbf15b7d7eca755968b7d3cefa7045c85a0d4261f8f1f51567` (`A5:6B:B0:64:0D:1E:18:CB:F1:5B:7D:7E:CA:75:59:68:B7:D3:CE:FA:70:45:C8:5A:0D:42:61:F8:F1:F5:15:67`).
 
 ---
 
@@ -70,4 +75,4 @@ adb install -r mobile\build\app\outputs\flutter-apk\app-release.apk
 The responsive, screen-reader-accessible download page is located at [docs/distribution/index.html](docs/distribution/index.html).
 To publish at zero cost:
 1. Create a **GitHub Release** (e.g., tag `v1.0.0`) and upload `mobile/build/app/outputs/flutter-apk/app-release.apk` renamed as `voicemart-ai-v1.0.0-release.apk` alongside `voicemart-ai-v1.0.0-release.apk.sha256`.
-2. Enable **GitHub Pages** from `main` -> `/docs`, making your public APK distribution page live at `/distribution/`.
+2. Enable **GitHub Pages** from `main` -> `/docs`, making your public APK distribution page live at `https://akshayk2255.github.io/Voicemart/distribution/` (with `/docs/index.html` redirecting cleanly from `https://akshayk2255.github.io/Voicemart/`).

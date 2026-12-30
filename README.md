@@ -2,7 +2,7 @@
 
 VoiceMart AI is an AI-powered, voice-first shopping assistant built especially for blind and visually impaired shoppers, while also supporting conventional visual shopping.
 
-> **Current Milestone:** Phase 10 — Intelligent Product Recommendation Engine (RAG + FAISS + Personalized AI Recommendation Agents).
+> **Current Milestone:** v1.0.0 — Production Release Hardening, Zero-Cost Render + Neon Deployment & Public Android APK Distribution.
 
 ## Project Structure
 
@@ -355,10 +355,14 @@ Detailed design docs: [docs/catalog_integration.md](docs/catalog_integration.md)
 
 ## Public Android APK Release & Distribution
 
-VoiceMart AI can be built, signed, verified, and distributed outside the Google Play Store:
-- **Production Configuration:** Configured via [mobile/config/production.json](mobile/config/production.json) and enforced in release builds by `AppConstants.isAllowedProductionUrl` (HTTPS only; `localhost` and `10.0.2.2` blocked in release mode).
+VoiceMart AI v1.0.0 is configured for public APK distribution via **GitHub Releases** and **GitHub Pages** outside the Google Play Store:
+- **Public Distribution Page:** `https://akshayk2255.github.io/Voicemart/distribution/` ([docs/distribution/index.html](docs/distribution/index.html))
+- **GitHub Release (`v1.0.0`):** `https://github.com/aksHayk2255/Voicemart/releases/tag/v1.0.0`
+- **Production Backend API:** `https://voicemart-ai-backend-ijmm.onrender.com/api/v1` ([mobile/config/production.json](mobile/config/production.json))
+- **APK SHA-256 Checksum:** `5b13d00bf4fde62d89e6fb14db29ebdb966993b43751a4a589fabc88a0e111a6` ([voicemart-ai-v1.0.0-release.apk.sha256](docs/distribution/voicemart-ai-v1.0.0-release.apk.sha256))
+- **Production Configuration:** Enforced in release builds by `AppConstants.isAllowedProductionUrl` (HTTPS only; `localhost`, `10.0.2.2`, and temporary tunnels blocked in release mode).
 - **Android Hardening:** [AndroidManifest.xml](mobile/android/app/src/main/AndroidManifest.xml) disables cleartext traffic (`usesCleartextTraffic="false"`), sets `allowBackup="false"`, and enforces [network_security_config.xml](mobile/android/app/src/main/res/xml/network_security_config.xml); [build.gradle.kts](mobile/android/app/build.gradle.kts) requires release keystore signing (`key.properties` / `upload-keystore.jks`, never committed) and enables R8 shrinking with [proguard-rules.pro](mobile/android/app/proguard-rules.pro).
-- **Installation & Public Download Page:** See [INSTALLATION.md](INSTALLATION.md), [docs/android_release.md](docs/android_release.md), and [docs/distribution/index.html](docs/distribution/index.html).
+- **Installation Guide:** See [INSTALLATION.md](INSTALLATION.md) and [docs/android_release.md](docs/android_release.md).
 
 ---
 
@@ -382,8 +386,8 @@ docker compose up -d --build
 .\backend\.venv\Scripts\python.exe database\backup_restore.py backup --database-url "$env:DATABASE_URL" --output "database\backups\voicemart.dump"
 .\backend\.venv\Scripts\python.exe database\backup_restore.py restore --database-url "postgresql+psycopg://postgres:<PASS>@localhost:5432/voicemart_ai_restore_test" --input "database\backups\voicemart.dump" --recreate-db
 
-# Flutter Android Release APK & App Bundle (AAB) with HTTPS production API URL
+# Flutter Android Signed Release APK using mobile/config/production.json
 cd mobile
-flutter build apk --release --dart-define=API_BASE_URL=https://api.voicemart.example.com/api/v1
-flutter build appbundle --release --dart-define=API_BASE_URL=https://api.voicemart.example.com/api/v1
+flutter build apk --release --dart-define-from-file=config/production.json
+flutter build appbundle --release --dart-define-from-file=config/production.json
 ```
